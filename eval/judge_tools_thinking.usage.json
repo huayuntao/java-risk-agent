@@ -1,0 +1,13 @@
+{
+ "candidates": 63,
+ "thinking": true,
+ "tools": true,
+ "wall_seconds": 88.0,
+ "calls": 79,
+ "prompt": 811245,
+ "cache_hit": 393594,
+ "completion": 191898,
+ "reasoning": 107138,
+ "seconds": 1149.883318901062,
+ "cached_steps": 203
+}

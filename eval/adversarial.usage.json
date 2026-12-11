@@ -1,0 +1,9 @@
+{
+ "calls": 37,
+ "prompt": 59183,
+ "cache_hit": 9088,
+ "completion": 18835,
+ "reasoning": 0,
+ "seconds": 108.99285244941711,
+ "cached_steps": 6
+}

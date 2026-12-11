@@ -1,0 +1,9 @@
+M1_TL_DROP_REMOVE: 可注入点 61（60 个仓库），去重后 10，抽取 10
+M2_TX_PROXY_BYPASS: 可注入点 23（23 个仓库），去重后 23，抽取 12
+M3_TX_ON_LOCK_HOLDER: 可注入点 9（9 个仓库），去重后 8，抽取 8
+M4_ACK_WRONG_KEY: 可注入点 27（27 个仓库），去重后 26，抽取 12
+M5a_TX_DROP_STOCK: 可注入点 35（35 个仓库），去重后 16，抽取 12
+M5b_TX_DROP_MULTI_WRITE: 可注入点 204（84 个仓库），去重后 70，抽取 12
+O1_UNLOCK_NO_OWNER_CHECK: 可注入点 41（41 个仓库），去重后 11，抽取 11
+O2_LOCK_NO_TTL: 可注入点 121（55 个仓库），去重后 47，抽取 12
+O3_CACHE_DELETE_FIRST: 可注入点 42（42 个仓库），去重后 25，抽取 12

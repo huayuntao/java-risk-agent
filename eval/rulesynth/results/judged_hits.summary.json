@@ -1,0 +1,28 @@
+{
+ "by_op": {
+  "M5b_TX_DROP_MULTI_WRITE": [
+   4,
+   25
+  ],
+  "O1_UNLOCK_NO_OWNER_CHECK": [
+   25,
+   25
+  ],
+  "O2_LOCK_NO_TTL": [
+   2,
+   2
+  ]
+ },
+ "usage": {
+  "calls": 260,
+  "prompt": 676147,
+  "cache_hit": 287360,
+  "completion": 271904,
+  "reasoning": 208099,
+  "seconds": 1229.9579343795776,
+  "cached_steps": 26
+ },
+ "cost_yuan": 1.482,
+ "units": 52,
+ "cost_per_unit": 0.0285
+}

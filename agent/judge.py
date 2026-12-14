@@ -102,6 +102,12 @@ def detect(cand: dict, repo_root: Path, chat: Chat, max_tool_rounds: int = 3) ->
             {"role": "user", "content": prompts.DETECTOR_USER.format(
                 rule=cand["rule"], title=card["title"], judge=card["judge"], facts=render_facts(cand["facts"]),
                 path=cand["path"], line=cand["line"], cls=cand["class"], method=cand["method"], code=cand["code"])}]
+    return run_agent(msgs, repo_root, chat, max_tool_rounds)
+
+
+def run_agent(msgs: list, repo_root: Path, chat: Chat, max_tool_rounds: int = 3) -> dict:
+    """带只读工具的多轮循环：模型可以调用工具，最后一轮必须输出 JSON 对象。检测 Agent 和自由扫描共用。
+    返回 {"finding": 解析出的 JSON 对象或 None, "trace", "rounds", "api_seconds"[, "repaired"]}。"""
     trace = []
     # DeepSeek 思考模式 + JSON 模式在被迫作答时可能只输出空白，所以思考模式下不开 JSON 模式，靠提示词 + 解析 + 一次修复
     use_json_mode = not chat.thinking

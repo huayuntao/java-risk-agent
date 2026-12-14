@@ -1,0 +1,60 @@
+# 把后端风险体检接进 Pull Request（放到被审查仓库的 .github/workflows/ 下）。
+# 每个 PR 只审查改动涉及的方法，只报这次改动引入的问题；结果以 SARIF 上传到 GitHub 代码扫描，显示在 PR 的改动行上，
+# 再发一条摘要评论。在代码扫描里把告警标成“误报”后，同一个方法上的同类告警不会再出现（靠 SARIF 指纹）。
+#
+# 需要在仓库 Secrets 里配置 DEEPSEEK_API_KEY。来自 fork 的 PR 拿不到 Secrets，会直接跳过。
+# 不要改成 pull_request_target：那样会在有 Secrets 的环境里检出 PR 作者的代码。
+name: backend-risk-scan
+
+on:
+  pull_request:
+    paths: ["**/*.java"]
+
+permissions:
+  contents: read
+  security-events: write   # 上传 SARIF
+  pull-requests: write     # 发摘要评论
+
+concurrency:               # 同一个 PR 连续推送时只保留最新一次
+  group: risk-scan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                      # 要和目标分支求合并基点
+      - uses: actions/checkout@v4
+        with:
+          repository: OWNER/java-risk-agent   # 改成本工具所在的仓库，最好固定到某个提交
+          path: .risk-agent
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r .risk-agent/requirements.txt
+      - uses: actions/cache@v4                # 模型结果按内容缓存：重跑同一个 PR 不重复计费
+        with:
+          path: .risk-agent-cache
+          key: risk-agent-${{ github.event.pull_request.number }}-${{ github.sha }}
+          restore-keys: risk-agent-${{ github.event.pull_request.number }}-
+      - name: 审查改动的方法
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        # -I：不从当前目录（PR 作者的代码）加载 Python 模块；工具只读文件，不构建、不运行被审查的代码
+        run: >
+          python -I .risk-agent/agent/pr_review.py . --base origin/${{ github.base_ref }}
+          --sarif risk.sarif --md risk.md --cache .risk-agent-cache
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: risk.sarif
+          category: java-risk-agent
+      - name: 摘要评论（同一个 PR 只更新一条）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh pr comment ${{ github.event.pull_request.number }} --body-file risk.md --edit-last
+          || gh pr comment ${{ github.event.pull_request.number }} --body-file risk.md

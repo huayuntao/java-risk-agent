@@ -1,0 +1,102 @@
+{
+ "op": "O2_LOCK_NO_TTL",
+ "rounds": [
+  {
+   "round": 1,
+   "rule": {
+    "id": "LOCK.SETNX_NO_TTL",
+    "title": "获取互斥锁时 setIfAbsent 未设置过期时间，锁可能永久残留",
+    "category": "lock",
+    "method": {
+     "name_regex": "(?i)trylock"
+    },
+    "calls": [
+     {
+      "as": "lock",
+      "name_regex": "^setIfAbsent$",
+      "argc": [
+       2,
+       2
+      ]
+     }
+    ],
+    "absent_calls": [
+     {
+      "name_regex": "^setIfAbsent$",
+      "argc": [
+       3,
+       4
+      ]
+     }
+    ],
+    "anchor": "lock"
+   },
+   "error": null,
+   "recall": 1.0,
+   "neg_rate": 0.0,
+   "score": 1.0,
+   "pos_miss": [],
+   "neg_hit": []
+  }
+ ],
+ "best_round": 1,
+ "rule": {
+  "id": "LOCK.SETNX_NO_TTL",
+  "title": "获取互斥锁时 setIfAbsent 未设置过期时间，锁可能永久残留",
+  "category": "lock",
+  "method": {
+   "name_regex": "(?i)trylock"
+  },
+  "calls": [
+   {
+    "as": "lock",
+    "name_regex": "^setIfAbsent$",
+    "argc": [
+     2,
+     2
+    ]
+   }
+  ],
+  "absent_calls": [
+   {
+    "name_regex": "^setIfAbsent$",
+    "argc": [
+     3,
+     4
+    ]
+   }
+  ],
+  "anchor": "lock"
+ },
+ "train_ids": [
+  "O2_LOCK_NO_TTL__hm-dianping__008__083",
+  "O2_LOCK_NO_TTL__hm-dianping__009__081",
+  "O2_LOCK_NO_TTL__hm-dianping__012__080",
+  "O2_LOCK_NO_TTL__hm-dianping__014__088",
+  "O2_LOCK_NO_TTL__hm-dianping__017__084",
+  "O2_LOCK_NO_TTL__hm-dianping__021__085",
+  "O2_LOCK_NO_TTL__hm-dianping__035__079",
+  "O2_LOCK_NO_TTL__hm-dianping__040__082",
+  "O2_LOCK_NO_TTL__hm-dianping__043__087",
+  "O2_LOCK_NO_TTL__hm-dianping__054__077",
+  "O2_LOCK_NO_TTL__hm-dianping__056__078",
+  "O2_LOCK_NO_TTL__hm-dianping__057__086"
+ ],
+ "fold": "",
+ "findings_shown": [
+  "- tryLock 只在 setIfAbsent 写入 key 时没有设置过期时间，锁一旦未被 owner 释放，就会永久死锁，导致 queryWithMutex 无限重试直至栈溢出：setIfAbsent 不写 TTL，锁的存活完全依赖持有者走到 unlock。一旦持有者在 finally 之前进程被 kill / 容器重启 / 机器宕机（或 queryWithLogicExpire 第 244 行提交给 CACHE_REBUILD_EXECUTOR 的异步任务因线程池/重启未执行、未进入 finally），lock:shop:{id} 会永久存在。后果：1) queryWithMutex 第 134-142 行在获取锁失败后 sleep 10ms 就递归重试，且递归无次数上限，对同一 id 的请求会永久自旋递归，最终 StackOverflowError 或线程被长期占",
+  "- 互斥锁 setIfAbsent 未设置过期时间，锁可能永久残留并导致缓存重建彻底不可用：tryLock 只做了 SETNX，没有设置 TTL，锁的存活完全依赖调用方在 finally 里执行 unlock。只要持锁进程在持锁期间宕机、被 kill、发生 OOM，或者 queryWithLogicExpire 中 CACHE_REBUILD_EXECUTOR.submit 被拒绝（线程池已 shutdown/饱和）导致异步任务的 finally 永远不会执行，lock:shop:{id} 这个 key 就会永久存在，之后所有请求都拿不到锁。对 queryWithMutex 而言，抢锁失败会 sleep(50) 后递归重试且没有次数上限，于是该商铺的读请求会无限自旋+递归直到 Sta",
+  "- tryLock 完全忽略 timeout 参数，未设置过期时间，锁一旦获取将永不过期：setIfAbsent 没有传入 TTL，Redis 中 lock:redis{name} 这个 key 不会自动过期。只要持锁线程在 unlock 之前发生异常、进程被 kill、容器被重启、或 unlock 本身失败（本项目的 unlock.lua 脚本并不存在于 resources 目录，执行 unlock 时会抛异常），该 key 就会永久残留。之后所有想获取同一把锁的请求都会永久返回 false，对应业务（例如秒杀下单、缓存重建）会被无限阻塞，只能人工删除 key 才能恢复。timeout 参数声明了却未被使用，调用方传入的任何超时都毫无作用。",
+  "- tryLock 使用 setIfAbsent 但没有设置过期时间，一旦释放失败，锁将永久不过期，缓存会永久无法重建：锁值只设置了 \"1\"，没有设置 TTL，因此释放锁完全依赖 finally 中的 unLock。queryWithLogicalExpire 里 tryLock 成功后，CACHE_REBUILD_EXECUTOR.submit(...) 位于 try 之外：线程池已满，或线程池已关闭时，submit 会抛出 RejectedExecutionException（该异常会继续向上抛出），此时 unLock 不会执行，lock:shop:{id} 这个 key 会永久留在 Redis 中。此后该店铺的所有请求都拿不到锁，逻辑过期逻辑永远无法重建缓存：所有请求都只能返回过期数据，或者因为无法回源而"
+ ],
+ "usage": {
+  "calls": 1,
+  "prompt": 2889,
+  "cache_hit": 640,
+  "completion": 154,
+  "reasoning": 0,
+  "seconds": 1.1751196384429932,
+  "cached_steps": 0
+ },
+ "cost_yuan": 0.0029
+}

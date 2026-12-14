@@ -1,0 +1,112 @@
+{
+ "op": "O3_CACHE_DELETE_FIRST",
+ "rounds": [
+  {
+   "round": 1,
+   "rule": {
+    "id": "CACHE.DELETE_BEFORE_DB_UPDATE",
+    "title": "先删除缓存再更新数据库，且删除发生在事务提交前，会导致并发脏缓存或回滚后缓存丢失",
+    "category": "cache",
+    "method": {
+     "name_regex": "^(update|updateShop|updateshopById|updateShopById|save|modify)\\w*$",
+     "modifiers_none": [
+      "private",
+      "static"
+     ]
+    },
+    "calls": [
+     {
+      "as": "del",
+      "name_regex": "^(delete|del|remove|evict|unlink)$",
+      "object_regex": "(?i)redis|template|cache",
+      "min": 1
+     },
+     {
+      "as": "db",
+      "name_regex": "^(updateById|update|save|saveOrUpdate|insert|modify)$",
+      "object_not_regex": "(?i)redis|template|cache",
+      "min": 1
+     }
+    ],
+    "order": [
+     [
+      "del",
+      "db"
+     ]
+    ],
+    "anchor": "del"
+   },
+   "error": null,
+   "recall": 1.0,
+   "neg_rate": 0.0,
+   "score": 1.0,
+   "pos_miss": [],
+   "neg_hit": []
+  }
+ ],
+ "best_round": 1,
+ "rule": {
+  "id": "CACHE.DELETE_BEFORE_DB_UPDATE",
+  "title": "先删除缓存再更新数据库，且删除发生在事务提交前，会导致并发脏缓存或回滚后缓存丢失",
+  "category": "cache",
+  "method": {
+   "name_regex": "^(update|updateShop|updateshopById|updateShopById|save|modify)\\w*$",
+   "modifiers_none": [
+    "private",
+    "static"
+   ]
+  },
+  "calls": [
+   {
+    "as": "del",
+    "name_regex": "^(delete|del|remove|evict|unlink)$",
+    "object_regex": "(?i)redis|template|cache",
+    "min": 1
+   },
+   {
+    "as": "db",
+    "name_regex": "^(updateById|update|save|saveOrUpdate|insert|modify)$",
+    "object_not_regex": "(?i)redis|template|cache",
+    "min": 1
+   }
+  ],
+  "order": [
+   [
+    "del",
+    "db"
+   ]
+  ],
+  "anchor": "del"
+ },
+ "train_ids": [
+  "O3_CACHE_DELETE_FIRST__hm-dianping__004__099",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__007__095",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__014__096",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__016__091",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__020__094",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__033__093",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__039__100",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__045__097",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__046__098",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__047__089",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__050__092",
+  "O3_CACHE_DELETE_FIRST__hm-dianping__055__090"
+ ],
+ "fold": "",
+ "findings_shown": [
+  "- updateShop 在事务提交前先删除缓存，删除与提交之间的读请求会把旧数据写回缓存，或直接读到“商铺不存在”：方法先删除 Redis 中的 cache:shop:{id}，再执行 updateById，而 Redis 的删除不受数据库事务控制。场景一：删除后、事务提交前有并发读请求进入 queryById→queryWithLogicalExpire，此时缓存为空，该方法直接 return null（第 64-66 行），接口返回“商铺不存在”，用户在更新窗口内会看到商铺凭空消失。场景二：若有重建线程（CACHE_REBUILD_EXECUTOR 或 CACHE 未命中回填路径）在删除后、提交前调用 getById，读到的仍是未提交的旧数据，并在提交后写回 Redis，导致缓存长期是旧值，与数据库不一",
+  "- 更新商铺时先删缓存再改数据库，顺序与 Cache Aside 相反，并发下会留下长期脏缓存：方法先执行 DEL cache:shop:{id}，再执行数据库 UPDATE，与注释声称的“先改库后删缓存”恰好相反。并发场景：线程 A 更新店铺，先删掉缓存；此时线程 B 的读请求命中缓存未命中（CacheClient.queryWithPassThrough 第 85-92 行）去查数据库，查到的是更新前的旧值；随后 A 提交更新、方法结束，而 B 把这份旧值回填进缓存并带上 CACHE_SHOP_TTL 的完整 TTL。缓存里就一直是被覆盖的旧店铺数据，直到 TTL 到期（或有人手工 evict）才会纠正，期间所有查询都返回错误的旧名称/价格/评分。这是典型的“先删缓存后写库”导致的数",
+  "- 先删缓存再更新数据库，且删缓存发生在事务提交前，回滚或并发时会永久丢失/污染缓存：delete 在 updateById 之前执行，而且 Redis 删除不会随事务回滚：只要 updateById 或后续逻辑抛异常、事务回滚，数据库仍是旧数据，但缓存已经被删掉，缓存与数据库立即不一致（本项目的读缓存逻辑 key 无 TTL、miss 时也不回源重建，见下一条，后果无法自动恢复）。即使事务成功，从 delete 到 commit 的整个窗口内，其他线程读缓存都会 miss 并拿到 null；若其它路径（如 saveShop2Redis 预热、或改造后的回源逻辑）在该窗口内把旧值写回缓存，就会产生长期脏数据。正确顺序应是先提交数据库更新，再删缓存（删除动作放到事务提交后执行）。",
+  "- 先删缓存再更新数据库，并且删缓存发生在事务提交前，并发读会把旧值回写缓存造成长期脏数据：update 的执行顺序是：在事务内先删除 Redis 缓存，再执行 updateById，最后等方法返回、事务提交后才真正把新值写入数据库。删除缓存到事务提交之间存在一个时间窗口。如果此时有并发的 queryById 请求（走 CacheClient.queryWithPassThrough，缓存未命中时直接回源数据库并把结果写回缓存，没有互斥锁保护）：1）请求发现缓存已被删除；2）回源 getById 读到的是事务未提交前的旧数据（取决于隔离级别，RR 下读到快照旧值）；3）把旧数据 set 回 cache:shop:{id}，TTL 为 CACHE_SHOP_TTL=30 分钟；4）up"
+ ],
+ "usage": {
+  "calls": 1,
+  "prompt": 3011,
+  "cache_hit": 640,
+  "completion": 249,
+  "reasoning": 0,
+  "seconds": 1.2854225635528564,
+  "cached_steps": 0
+ },
+ "cost_yuan": 0.0034
+}

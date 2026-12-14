@@ -1,0 +1,108 @@
+{
+ "op": "M5b_TX_DROP_MULTI_WRITE",
+ "rounds": [
+  {
+   "round": 1,
+   "rule": {
+    "id": "TRANSACTION.MULTI_WRITE_WITHOUT_TX",
+    "title": "方法内多次写库调用但缺少 @Transactional，写操作非原子",
+    "category": "transaction",
+    "method": {
+     "transactional": false,
+     "modifiers_none": [
+      "private",
+      "static"
+     ]
+    },
+    "calls": [
+     {
+      "as": "w1",
+      "name_regex": "^(save|saveBatch|insert|insertBatch|update|updateById|remove|removeById|removeByIds|delete|deleteById|deleteBatch)\\w*$",
+      "min": 1
+     },
+     {
+      "as": "w2",
+      "name_regex": "^(save|saveBatch|insert|insertBatch|update|updateById|remove|removeById|removeByIds|delete|deleteById|deleteBatch)\\w*$",
+      "min": 1
+     }
+    ],
+    "order": [
+     [
+      "w1",
+      "w2"
+     ]
+    ],
+    "anchor": "w1"
+   },
+   "error": null,
+   "recall": 1.0,
+   "neg_rate": 0.0,
+   "score": 1.0,
+   "pos_miss": [],
+   "neg_hit": []
+  }
+ ],
+ "best_round": 1,
+ "rule": {
+  "id": "TRANSACTION.MULTI_WRITE_WITHOUT_TX",
+  "title": "方法内多次写库调用但缺少 @Transactional，写操作非原子",
+  "category": "transaction",
+  "method": {
+   "transactional": false,
+   "modifiers_none": [
+    "private",
+    "static"
+   ]
+  },
+  "calls": [
+   {
+    "as": "w1",
+    "name_regex": "^(save|saveBatch|insert|insertBatch|update|updateById|remove|removeById|removeByIds|delete|deleteById|deleteBatch)\\w*$",
+    "min": 1
+   },
+   {
+    "as": "w2",
+    "name_regex": "^(save|saveBatch|insert|insertBatch|update|updateById|remove|removeById|removeByIds|delete|deleteById|deleteBatch)\\w*$",
+    "min": 1
+   }
+  ],
+  "order": [
+   [
+    "w1",
+    "w2"
+   ]
+  ],
+  "anchor": "w1"
+ },
+ "train_ids": [
+  "M5b_TX_DROP_MULTI_WRITE__hm-dianping__011__055",
+  "M5b_TX_DROP_MULTI_WRITE__hm-dianping__016__063",
+  "M5b_TX_DROP_MULTI_WRITE__hm-dianping__019__057",
+  "M5b_TX_DROP_MULTI_WRITE__hm-dianping__021__061",
+  "M5b_TX_DROP_MULTI_WRITE__sky-take-out__071__058",
+  "M5b_TX_DROP_MULTI_WRITE__sky-take-out__072__060",
+  "M5b_TX_DROP_MULTI_WRITE__sky-take-out__072__065",
+  "M5b_TX_DROP_MULTI_WRITE__sky-take-out__076__059",
+  "M5b_TX_DROP_MULTI_WRITE__sky-take-out__079__054",
+  "M5b_TX_DROP_MULTI_WRITE__sky-take-out__083__064",
+  "M5b_TX_DROP_MULTI_WRITE__sky-take-out__084__056",
+  "M5b_TX_DROP_MULTI_WRITE__sky-take-out__086__062"
+ ],
+ "fold": "",
+ "findings_shown": [
+  "- setItemQuantity 无 @Transactional，多语句删除+插入/更新不原子，失败会丢购物车行：方法从删除多余行、插入新行到更新数量是 4 条独立事务（类中虽有 Transactional 的 import 但方法上没有注解，也没有类级注解）。number=0 删除全部行时若中途 DB 异常，已删的行不回滚，购物车被部分清空；number>0 时若先删了多余行而随后 insert/update 失败（唯一键、连接超时等），用户的菜品行被删掉但新数量没写进去，等于丢失购物车数据。并发读方面，另一个请求或 showShoppingCart 可以读到“多余行已删、新行未插”的中间态，返回与真实意图不一致的列表。",
+  "- addSeckillVoucher 的两次数据库写入没有事务，失败会留下没有秒杀信息的孤立优惠券：该方法虽然 import 了 @Transactional，但方法上并没有该注解（第 43–44 行只有 @Override），因此 save(voucher) 与 seckillVoucherService.save(seckillVoucher) 是两次独立的自动提交事务。如果第二笔写入失败（主键冲突、stock/begin_time 非空或不合法、数据库连接异常等），t_voucher 中已存在优惠券记录，而 t_seckill_voucher 中没有对应记录，于是产生孤立优惠券：前端能看到券，但 VoucherOrderServiceImpl.seckillVoucher 第 45 行",
+  "- saveWithFlavor 缺少 @Transactional，菜品与口味两次写库不在同一事务，可能出现无口味菜品或部分数据：同类中 deleteBatch 使用了 @Transactional，而 saveWithFlavor 没有任何事务注解。该方法先向 dish 表插入并取回自增 id，再批量向 dish_flavor 插入口味，两次操作各自自动提交。若第二步失败（如口味数据超长、SQL 报错、数据库连接中断），第一步的菜品已永久落库，形成“有菜品、无口味”的脏数据；而 DishController 只在调用成功后清理 dish_<categoryId> 缓存，若异常抛出则连缓存都不会清理，用户端看到的菜品列表与实际菜品/口味数据不一致，且无事务回滚无法自动修复。同理，并发下也无法保证菜品与其口味集合的原子可见",
+  "- addSeckillVoucher 无事务，voucher 与 seckill_voucher 两次写库非原子，且 Redis 写入失败会导致接口报错但数据已落库：方法上没有 @Transactional，voucher 表与 seckill_voucher 表是两次独立提交。若第 77 行 save 抛异常（如 beginTime/endTime 为空违反非空约束、主键冲突、连接中断），第 70 行的 voucher 已经提交，留下一条“有优惠券但没有秒杀配置”的脏数据，之后该券在 C 端可见但无法参与秒杀。更常见的是第 79 行 Redis 写入失败（Redis 不可用/超时）时异常向上抛出，接口返回失败，但前面的两条 DB 记录已经提交，运营重试会再插入一张新券，形成重复券与重复库存。"
+ ],
+ "usage": {
+  "calls": 1,
+  "prompt": 4362,
+  "cache_hit": 0,
+  "completion": 233,
+  "reasoning": 0,
+  "seconds": 1.0072131156921387,
+  "cached_steps": 0
+ },
+ "cost_yuan": 0.0053
+}

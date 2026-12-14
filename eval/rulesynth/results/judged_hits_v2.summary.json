@@ -1,0 +1,20 @@
+{
+ "by_op": {
+  "M5b_TX_DROP_MULTI_WRITE": [
+   2,
+   25
+  ]
+ },
+ "usage": {
+  "calls": 155,
+  "prompt": 358330,
+  "cache_hit": 148736,
+  "completion": 153609,
+  "reasoning": 116039,
+  "seconds": 693.8589670658112,
+  "cached_steps": 3
+ },
+ "cost_yuan": 0.827,
+ "units": 25,
+ "cost_per_unit": 0.0331
+}

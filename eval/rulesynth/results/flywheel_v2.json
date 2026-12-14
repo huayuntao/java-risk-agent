@@ -1,0 +1,57 @@
+{
+ "op": "M5b_TX_DROP_MULTI_WRITE",
+ "tag": "_v2",
+ "rule": {
+  "id": "TRANSACTION.MULTI_WRITE_WITHOUT_TX",
+  "title": "方法内多次写库调用但缺少 @Transactional，写操作非原子",
+  "category": "transaction",
+  "method": {
+   "transactional": false,
+   "modifiers_none": [
+    "private",
+    "static"
+   ]
+  },
+  "calls": [
+   {
+    "as": "w1",
+    "name_regex": "^(save|saveBatch|insert|insertBatch|update|updateById|remove|removeById|removeByIds|delete|deleteById|deleteBatch|deleteBy\\w+|update\\w+By\\w+|deleteNumberById|updateNumberById)\\w*$",
+    "object_not_regex": "^(stringRedisTemplate|redisTemplate|transactions|transactionTemplate|outbox|coordinator)$",
+    "min": 1
+   },
+   {
+    "as": "w2",
+    "name_regex": "^(save|saveBatch|insert|insertBatch|update|updateById|remove|removeById|removeByIds|delete|deleteById|deleteBatch|deleteBy\\w+|update\\w+By\\w+|deleteNumberById|updateNumberById)\\w*$",
+    "object_not_regex": "^(stringRedisTemplate|redisTemplate|transactions|transactionTemplate|outbox|coordinator)$",
+    "min": 1
+   }
+  ],
+  "absent_calls": [
+   {
+    "name_regex": "^(execute|executeInTransaction)$",
+    "object_regex": "^(transactions|transactionTemplate)$"
+   }
+  ],
+  "order": [
+   [
+    "w1",
+    "w2"
+   ]
+  ],
+  "anchor": "w1"
+ },
+ "heldout": {
+  "n": 58,
+  "recall": 1.0,
+  "recall_ci": [
+   0.938,
+   1.0
+  ],
+  "neg_rate": 0.0,
+  "missed": []
+ },
+ "train_recall": 1.0,
+ "real_hits": 194,
+ "real_repos_with_hit": 71,
+ "real_hits_not_judged_before": 177
+}

@@ -1,0 +1,32 @@
+{
+ "repos": 98,
+ "methods": 12324,
+ "parse_seconds": 6.1,
+ "rule_seconds": 0.25,
+ "per_rule": {
+  "M5b_TX_DROP_MULTI_WRITE": {
+   "hits": 235,
+   "repos_with_hit": 74,
+   "rule_id": "TRANSACTION.MULTI_WRITE_WITHOUT_TX",
+   "category": "transaction"
+  },
+  "O1_UNLOCK_NO_OWNER_CHECK": {
+   "hits": 44,
+   "repos_with_hit": 34,
+   "rule_id": "LOCK.UNLOCK_WITHOUT_OWNER_CHECK",
+   "category": "lock"
+  },
+  "O2_LOCK_NO_TTL": {
+   "hits": 2,
+   "repos_with_hit": 1,
+   "rule_id": "LOCK.SETNX_NO_TTL",
+   "category": "lock"
+  },
+  "O3_CACHE_DELETE_FIRST": {
+   "hits": 0,
+   "repos_with_hit": 0,
+   "rule_id": "CACHE.DELETE_BEFORE_DB_UPDATE",
+   "category": "cache"
+  }
+ }
+}

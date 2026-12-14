@@ -1,0 +1,93 @@
+{
+ "op": "O1_UNLOCK_NO_OWNER_CHECK",
+ "rounds": [
+  {
+   "round": 1,
+   "rule": {
+    "id": "LOCK.UNLOCK_WITHOUT_OWNER_CHECK",
+    "title": "unlock 直接删除锁 key，未校验锁的持有者，可能误删他人持有的锁",
+    "category": "lock",
+    "method": {
+     "name_regex": "^unlock$"
+    },
+    "calls": [
+     {
+      "as": "del",
+      "name_regex": "^(delete|del|unlink)$",
+      "min": 1
+     }
+    ],
+    "absent_calls": [
+     {
+      "name_regex": "^(execute|eval|evalSha|executeWithStickyConnection)$"
+     }
+    ],
+    "text_not_regex": [
+     "UNLOCK_SCRIPT",
+     "unlock\\.lua",
+     "getAndDelete",
+     "compareAndDelete"
+    ],
+    "anchor": "del"
+   },
+   "error": null,
+   "recall": 1.0,
+   "neg_rate": 0.0,
+   "score": 1.0,
+   "pos_miss": [],
+   "neg_hit": []
+  }
+ ],
+ "best_round": 1,
+ "rule": {
+  "id": "LOCK.UNLOCK_WITHOUT_OWNER_CHECK",
+  "title": "unlock 直接删除锁 key，未校验锁的持有者，可能误删他人持有的锁",
+  "category": "lock",
+  "method": {
+   "name_regex": "^unlock$"
+  },
+  "calls": [
+   {
+    "as": "del",
+    "name_regex": "^(delete|del|unlink)$",
+    "min": 1
+   }
+  ],
+  "absent_calls": [
+   {
+    "name_regex": "^(execute|eval|evalSha|executeWithStickyConnection)$"
+   }
+  ],
+  "text_not_regex": [
+   "UNLOCK_SCRIPT",
+   "unlock\\.lua",
+   "getAndDelete",
+   "compareAndDelete"
+  ],
+  "anchor": "del"
+ },
+ "train_ids": [
+  "O1_UNLOCK_NO_OWNER_CHECK__hm-dianping__025__066",
+  "O1_UNLOCK_NO_OWNER_CHECK__hm-dianping__032__073",
+  "O1_UNLOCK_NO_OWNER_CHECK__hm-dianping__035__067",
+  "O1_UNLOCK_NO_OWNER_CHECK__hm-dianping__058__070",
+  "O1_UNLOCK_NO_OWNER_CHECK__sky-take-out__063__071"
+ ],
+ "fold": "B",
+ "findings_shown": [
+  "- unlock 不校验锁的持有者就直接 DEL，会误删其他线程持有的锁：tryLock 把线程标识 threadId 作为锁的 value 写入，但 unlock 完全不比对该 value 就无条件 `DEL lock:xxx`。场景：线程 A 获取锁（比如 tryLock(1200)），业务执行时间超过锁的 TTL，锁自动过期；线程 B 随后成功获取同一把锁；此时 A 的 finally 里调用 unlock 执行 DEL，把 B 的锁删掉，线程 C 随即也能拿到锁，导致一人一单/库存扣减的临界区被多个线程同时进入，产生重复下单或超卖。类中已经准备好了 UNLOCK_SCRIPT（unlock.lua，比对 value 后再 del），但 unlock 未使用它",
+  "- tryLock 把线程标识写入锁 value，但 unlock 直接 delete 不校验持有者，会误删他人的锁：tryLock 写入的 value 是 ID_PREFIX+线程ID，本来用于标识持有者（第 44–55 行被注释掉的版本也证明了这一设计意图），但真正生效的 unlock() 是无条件 delete(key)。典型故障场景：线程A在 JVM1 拿到锁后业务执行时间超过 TTL，锁自动过期；线程B（可能在另一台实例）随后 setIfAbsent 成功拿到同一把锁；此时线程A的 finally 里调用 unlock() 会把线程B持有的锁直接删除，于是第三个线程也能立刻拿到锁。结果是同一把业务锁被多个线程同时持有，在 VoucherOrderServiceImpl 中就是“一人一单”校验加库存扣",
+  "- unlock 直接 delete 锁 key，不校验锁是否属于当前线程，会误删别人持有的锁：tryLock 时把 threadId 写入 value，并以 timeoutSec 作为锁的过期时间，但 unlock 完全忽略 value，只要 key 存在就直接删除。典型场景：线程 A 获取锁后业务执行时间超过 timeoutSec，锁自动过期；线程 B 随后获取到同一把锁；此时 A 执行到 finally 中的 unlock，把 B 持有的锁删掉；线程 C 立刻又能拿到锁，于是 B 和 C 同时进入临界区，互斥完全失效，导致重复下单、超卖等数据错误。这是 Redis 分布式锁最典型的“误删他人锁”缺陷。此外，类中已声明并加载了 UNLOCK_SCRIPT（unlock.lua），却完",
+  "- unlock() 无归属校验直接删除 key，可能删掉其他线程持有的锁：tryLock 把锁写入 key，值为 UUID+线程号，用来标识持有者；但 unlock() 只执行 delete，没有先比较 value 是否等于自己的 threadId，所以加载了 unlock.lua 却没有使用。典型的出错场景是：线程 A 拿到锁后业务执行时间超过 timeoutSec，key 到期自动失效；线程 B 随后用 setIfAbsent 拿到同一把锁；A 执行结束时无条件 delete，把 B 的锁删掉；线程 C 再拿到锁，于是 A 和 B（或 B 和 C）同时进入临界区，锁的互斥性失效，可能造成重复下单、缓存重建错乱等数据错误。这也是把线程标识写进 value 却完全不"
+ ],
+ "usage": {
+  "calls": 1,
+  "prompt": 2265,
+  "cache_hit": 640,
+  "completion": 189,
+  "reasoning": 0,
+  "seconds": 1.016469955444336,
+  "cached_steps": 0
+ },
+ "cost_yuan": 0.0024
+}

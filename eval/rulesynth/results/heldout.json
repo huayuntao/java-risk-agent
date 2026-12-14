@@ -1,0 +1,82 @@
+{
+ "M5b_TX_DROP_MULTI_WRITE": {
+  "n": 58,
+  "recall": 1.0,
+  "recall_ci": [
+   0.938,
+   1.0
+  ],
+  "neg_rate": 0.0,
+  "neg_ci": [
+   0.0,
+   0.062
+  ],
+  "missed": [],
+  "neg_hit": []
+ },
+ "O1_UNLOCK_NO_OWNER_CHECKA": {
+  "n": 5,
+  "recall": 1.0,
+  "neg_rate": 0.0,
+  "missed": [],
+  "neg_hit": []
+ },
+ "O1_UNLOCK_NO_OWNER_CHECKB": {
+  "n": 6,
+  "recall": 1.0,
+  "neg_rate": 0.167,
+  "missed": [],
+  "neg_hit": [
+   "O1_UNLOCK_NO_OWNER_CHECK__hm-dianping__008__068"
+  ]
+ },
+ "O1_UNLOCK_NO_OWNER_CHECK": {
+  "n": 11,
+  "recall": 1.0,
+  "recall_ci": [
+   0.741,
+   1.0
+  ],
+  "neg_rate": 0.091,
+  "neg_ci": [
+   0.016,
+   0.377
+  ],
+  "note": "两折交叉"
+ },
+ "O2_LOCK_NO_TTL": {
+  "n": 35,
+  "recall": 0.886,
+  "recall_ci": [
+   0.74,
+   0.955
+  ],
+  "neg_rate": 0.0,
+  "neg_ci": [
+   0.0,
+   0.099
+  ],
+  "missed": [
+   "O2_LOCK_NO_TTL__hm-dianping__006__H064",
+   "O2_LOCK_NO_TTL__hm-dianping__019__H063",
+   "O2_LOCK_NO_TTL__hm-dianping__019__H092",
+   "O2_LOCK_NO_TTL__hm-dianping__036__H067"
+  ],
+  "neg_hit": []
+ },
+ "O3_CACHE_DELETE_FIRST": {
+  "n": 13,
+  "recall": 1.0,
+  "recall_ci": [
+   0.772,
+   1.0
+  ],
+  "neg_rate": 0.0,
+  "neg_ci": [
+   0.0,
+   0.228
+  ],
+  "missed": [],
+  "neg_hit": []
+ }
+}

@@ -14,3 +14,14 @@ eval/*.jsonl
 eval/archive_v1/
 eval/mutation/*.jsonl
 eval/llm_cache/
+eval/freescan/*.jsonl
+eval/freescan/usage.json
+eval/freescan/sample_findings.md
+eval/freescan/review*.jsonl
+eval/freescan/*.log
+eval/prmode/**/*.jsonl
+eval/prmode/**/*usage.json
+eval/prmode/*.log
+# 规则合成的逐条命中（路径、行号、匿名仓库号）：同样只公开汇总
+eval/rulesynth/results/*.jsonl
+eval/rulesynth/results/all_hits.json

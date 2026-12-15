@@ -183,3 +183,13 @@ PR_VERIFIER_USER = """审查方面：{category}
 </untrusted_repo_content>
 
 除了核实结论本身，还要判断这个问题是不是这次改动引入的：如果改动前就已经存在，keep 为 false。"""
+
+# 三分类版本（方案见 eval/prmode/PROTOCOL_aggravated.md）：“加重已有问题”单列为较低严重度，不再直接否掉
+PR_VERIFIER_USER_V2 = PR_VERIFIER_USER.replace(
+    "除了核实结论本身，还要判断这个问题是不是这次改动引入的：如果改动前就已经存在，keep 为 false。",
+    """除了核实结论本身，还要判断这个问题和这次改动的关系，在 JSON 里多输出一个字段 "scope"：
+- "introduced"：改动前的代码没有这个问题，是这次改动引入的；
+- "aggravated"：改动前已经有这个问题，但这次改动让它更严重或更容易发生（例如扩大了触发窗口、扩大了影响范围、去掉了一部分防护）；
+- "preexisting"：改动前就有这个问题，这次改动没有让它变严重。
+keep 只判断结论本身是否成立、是否值得指出，不要因为问题在改动前就存在而把 keep 设为 false；和改动的关系只用 scope 表达。""")
+SCOPES = ("introduced", "aggravated", "preexisting")

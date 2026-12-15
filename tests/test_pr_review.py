@@ -100,3 +100,19 @@ def test_sarif_fingerprint_ignores_wording_and_line_numbers(make_repo):
         pr = review_pr(root, DIFF, FakeChat([f], {}), verify=False)
         fps.append(to_sarif(pr)["runs"][0]["results"][0]["partialFingerprints"]["javaRiskAgent/v1"])
     assert fps[0] == fps[1] and len(fps[0]) == 32
+
+
+def test_scope3_reports_aggravated_as_note_and_drops_preexisting(make_repo):
+    """三分类验证（--scope3）：“加重已有问题”按 note 报出并在摘要里标出，“改动前就有”不报，缺 scope 按“这次引入”。"""
+    root = make_repo({"src/VoucherService.java": HEAD_SRC})
+    levels = {}
+    for scope in ("introduced", "aggravated", "preexisting", None):
+        v = {"keep": True, "fake": 1, **({"scope": scope} if scope else {})}
+        chat = FakeChat([FINDING], v)
+        pr = review_pr(root, DIFF, chat, verify=True, scope3=True)
+        assert '"scope"' in chat.seen[1][1]["content"]                  # 用的是三分类提示词
+        res = to_sarif(pr)["runs"][0]["results"]
+        levels[scope] = res[0]["level"] if res else None
+        if scope == "aggravated":
+            assert "加重已有问题" in to_markdown(pr)
+    assert levels == {"introduced": "error", "aggravated": "note", "preexisting": None, None: "error"}

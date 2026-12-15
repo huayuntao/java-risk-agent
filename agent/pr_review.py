@@ -4,12 +4,15 @@
 用法（在待审查仓库的工作区里，head 已检出）：
   python agent/pr_review.py <仓库目录> --base <基准提交> [--sarif out.sarif] [--md out.md] [--thinking]
   --thinking：开思考模式并加验证 Agent 复核，更准，耗时和费用约 3 倍。
+  --scope3：验证 Agent 把结论分成“这次引入 / 加重已有问题 / 改动前就有”，加重的按较低级别（note）报出
+            （方案和评测见 eval/prmode/PROTOCOL_aggravated.md）。
 
 只读文件，不构建、不运行被审查仓库的任何代码；git 调用关闭外部 diff 和 textconv。方案和评测见 eval/prmode/。
 """
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import re
@@ -125,7 +128,8 @@ def changed_methods(repo: Repo, hunks: list[Hunk]) -> list[tuple[object, list[Hu
     return out
 
 
-def review_method(m, hunks: list[Hunk], root: Path, chat: Chat, verify: bool, max_tool_rounds: int = 3) -> dict:
+def review_method(m, hunks: list[Hunk], root: Path, chat: Chat, verify: bool, max_tool_rounds: int = 3,
+                  scope3: bool = False) -> dict:
     unit = unit_of(m)
     unit["diff"] = "\n".join(l for h in hunks for l in h.text)[:MAX_DIFF_CHARS]
     msgs = [{"role": "system", "content": prompts.PR_SYSTEM},
@@ -134,28 +138,47 @@ def review_method(m, hunks: list[Hunk], root: Path, chat: Chat, verify: bool, ma
                 diff=unit["diff"], code=unit["code"])}]
     d = run_agent(msgs, root, chat, max_tool_rounds)
     out = d["finding"]
-    findings, vsecs = collect(out, unit, root, chat, verify, verify_pr)
+    findings, vsecs = collect(out, unit, root, chat, verify, functools.partial(verify_pr, scope3=scope3))
+    if scope3:
+        apply_scope(findings)
     return {"path": unit["path"], "class": unit["class"], "method": unit["method"], "findings": findings,
             "raw_count": raw_count(out), "parse_failed": out is None, "rounds": d["rounds"],
             "seconds": round(d.get("api_seconds", 0.0) + vsecs, 2)}
 
 
-def verify_pr(unit: dict, f: dict, chat: Chat):
+def verify_pr(unit: dict, f: dict, chat: Chat, scope3: bool = False):
     from judge import parse_json
     slim = {k: f.get(k) for k in ("category", "verdict", "severity", "title", "explanation", "evidence")}
+    tpl = prompts.PR_VERIFIER_USER_V2 if scope3 else prompts.PR_VERIFIER_USER
     msgs = [{"role": "system", "content": prompts.VERIFIER_SYSTEM},
-            {"role": "user", "content": prompts.PR_VERIFIER_USER.format(
+            {"role": "user", "content": tpl.format(
                 category=prompts.CATEGORIES.get(f.get("category"), "其他"),
                 finding=json.dumps(slim, ensure_ascii=False, indent=1), diff=unit["diff"], code=unit["code"])}]
     r = chat.complete(msgs, json_mode=not chat.thinking, max_tokens=400)
     return parse_json(r["content"]), r.get("seconds", 0.0)
 
 
-def review_pr(root: Path, diff: str, chat: Chat, verify: bool) -> dict:
+def apply_scope(findings: list[dict]) -> None:
+    """三分类验证的报出规则：结论成立（collect 已按 keep 和 fake 判过）且 scope 是“这次引入”或“加重已有问题”。
+    scope 缺失或不认识的按“这次引入”处理（宁可多报，级别照原样）。"""
+    for f in findings:
+        v = f.get("verifier")
+        if not isinstance(v, dict):
+            continue
+        sc = v.get("scope") if v.get("scope") in prompts.SCOPES else "introduced"
+        f["scope"] = sc
+        f["reported"] = bool(f["reported"] and sc != "preexisting")
+
+
+def level_of(f: dict) -> str:
+    return "note" if f.get("scope") == "aggravated" else LEVEL.get(f.get("verdict"), "note")
+
+
+def review_pr(root: Path, diff: str, chat: Chat, verify: bool, scope3: bool = False) -> dict:
     hunks = parse_diff(diff)
     targets = changed_methods(Repo(root), hunks)
     skipped = [f"{m.cls.file.rel}:{m.cls.name}.{m.name}" for m, _ in targets[MAX_METHODS:]]
-    results = [review_method(m, hs, root, chat, verify) for m, hs in targets[:MAX_METHODS]]
+    results = [review_method(m, hs, root, chat, verify, scope3=scope3) for m, hs in targets[:MAX_METHODS]]
     return {"methods": results, "skipped": skipped, "files": sorted({h.path for h in hunks})}
 
 
@@ -176,12 +199,13 @@ def to_sarif(pr: dict, version: str = "0.1") -> dict:
         ev = f["evidence_valid"][0]
         results.append({
             "ruleId": f.get("category") if f.get("category") in rules else "other",
-            "level": LEVEL.get(f.get("verdict"), "note"),
+            "level": level_of(f),
             "message": {"text": f"{f.get('title')}\n\n{f.get('explanation') or ''}\n\n修复建议：{f.get('fix') or '（无）'}"},
             "locations": [{"physicalLocation": {"artifactLocation": {"uri": ev["path"].replace("\\", "/")},
                                                 "region": {"startLine": int(ev["line"])}}}],
             "partialFingerprints": {"javaRiskAgent/v1": fingerprint(r, f)},
-            "properties": {"severity": f.get("severity"), "method": f"{r['class']}.{r['method']}"},
+            "properties": {"severity": f.get("severity"), "method": f"{r['class']}.{r['method']}",
+                           "scope": f.get("scope", "introduced")},
         })
     return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
             "runs": [{"tool": {"driver": {"name": "java-risk-agent", "version": version, "rules": list(rules.values())}},
@@ -198,7 +222,8 @@ def to_markdown(pr: dict) -> str:
         lines = [head, "", "| 级别 | 位置 | 结论 |", "|---|---|---|"]
         for r, f in rows:
             ev = f["evidence_valid"][0]
-            lines.append(f"| {f.get('verdict')}/{f.get('severity')} | `{ev['path']}:{ev['line']}` | {f.get('title')} |")
+            lv = "加重已有问题" if f.get("scope") == "aggravated" else f"{f.get('verdict')}/{f.get('severity')}"
+            lines.append(f"| {lv} | `{ev['path']}:{ev['line']}` | {f.get('title')} |")
     if pr["skipped"]:
         lines += ["", f"改动方法超过 {MAX_METHODS} 个，以下未审查：" + "、".join(pr["skipped"][:10])]
     lines += ["", "<sub>由大模型生成，可能有误；证据行号已校验存在。</sub>"]
@@ -218,12 +243,13 @@ def main():
     ap.add_argument("--sarif", default="")
     ap.add_argument("--md", default="")
     ap.add_argument("--thinking", action="store_true")
+    ap.add_argument("--scope3", action="store_true", help="验证时区分“加重已有问题”，按 note 级别报出（需要 --thinking）")
     ap.add_argument("--cache", default=".risk-agent-cache")
     a = ap.parse_args()
     root = Path(a.repo).resolve()
     t0 = time.time()
     chat = Chat(a.cache, thinking=a.thinking)
-    pr = review_pr(root, git_diff(root, a.base), chat, verify=a.thinking)
+    pr = review_pr(root, git_diff(root, a.base), chat, verify=a.thinking, scope3=a.scope3 and a.thinking)
     if a.sarif:
         Path(a.sarif).write_text(json.dumps(to_sarif(pr), ensure_ascii=False, indent=1), encoding="utf-8")
     md = to_markdown(pr)

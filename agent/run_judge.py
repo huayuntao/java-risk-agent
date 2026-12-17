@@ -41,7 +41,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--only", help="只跑这个 labels.jsonl 里出现的候选")
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--cache", default="/root/autodl-tmp/jobprep/java-risk-agent/eval/llm_cache")
+    ap.add_argument("--cache", default=str(Path(__file__).resolve().parents[1] / "eval" / "llm_cache"))
     ap.add_argument("--resume", help="上次的结果文件：status 为 ok 的条目复用，其余重跑")
     ap.add_argument("--pin-version", action="store_true", help="发布门禁用：先取当前模型指纹，其他版本的缓存一律不用")
     a = ap.parse_args()

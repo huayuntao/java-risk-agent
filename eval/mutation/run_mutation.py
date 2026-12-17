@@ -75,7 +75,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--rule-only", action="store_true", help="只跑规则层，看有多少条候选要判定，不调用模型")
-    ap.add_argument("--cache", default="/root/autodl-tmp/jobprep/java-risk-agent/eval/llm_cache")
+    ap.add_argument("--cache", default=str(Path(__file__).resolve().parents[2] / "eval" / "llm_cache"))
     a = ap.parse_args()
     out = Path(a.out)
     muts = [json.loads(l) for l in open(a.mutants, encoding="utf-8") if l.strip()]

@@ -20,13 +20,19 @@ import prompts
 from repo_tools import OUTSIDE, TOOL_SCHEMAS, call_tool, escape_tags, injection_flags
 
 
-def load_env(path="/root/autodl-tmp/jobprep/.env"):
-    p = Path(os.environ.get("JOBPREP_ENV", path))
-    if p.exists():
-        for line in p.read_text(encoding="utf-8").splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip())
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_env():
+    """读 .env（已有的环境变量优先）：JOBPREP_ENV 指定的文件；没指定就找仓库根目录，再找上一级目录。"""
+    given = os.environ.get("JOBPREP_ENV")
+    for p in [Path(given)] if given else [ROOT / ".env", ROOT.parent / ".env"]:
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                if "=" in line and not line.lstrip().startswith("#"):
+                    k, v = line.split("=", 1)
+                    os.environ.setdefault(k.strip(), v.strip())
+            return
 
 
 class LLMUnavailable(RuntimeError):

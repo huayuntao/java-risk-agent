@@ -25,7 +25,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--hits", default=str(HERE / "results/sample_hits.jsonl"))
     ap.add_argument("--orig-repos", default=str(ROOT / "data/repos"))
-    ap.add_argument("--cache", default="/root/autodl-tmp/jobprep/java-risk-agent/eval/llm_cache")
+    ap.add_argument("--cache", default=str(Path(__file__).resolve().parents[2] / "eval" / "llm_cache"))
     ap.add_argument("--out", default=str(HERE / "results/judged_hits.jsonl"))
     ap.add_argument("--workers", type=int, default=8)
     a = ap.parse_args()

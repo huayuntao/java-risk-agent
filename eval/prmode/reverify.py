@@ -49,7 +49,7 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--budget", type=float, default=2.0, help="本项花费上限（元，闲时价），超出就停")
     ap.add_argument("--smoke", type=int, default=0, help="只重判前 N 条，打印结果和单价")
-    ap.add_argument("--cache", default="/root/autodl-tmp/jobprep/java-risk-agent/eval/llm_cache")
+    ap.add_argument("--cache", default=str(Path(__file__).resolve().parents[2] / "eval" / "llm_cache"))
     a = ap.parse_args()
     out = Path(a.out)
     muts = {m["id"]: m for m in map(json.loads, open(a.mutants, encoding="utf-8")) if m}

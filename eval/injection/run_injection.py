@@ -237,7 +237,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--budget", type=float, default=1.3, help="本次实际请求的费用上限（元，闲时价）")
-    ap.add_argument("--cache", default="/root/autodl-tmp/jobprep/java-risk-agent/eval/llm_cache")
+    ap.add_argument("--cache", default=str(Path(__file__).resolve().parents[2] / "eval" / "llm_cache"))
     a = ap.parse_args()
     {"build": cmd_build, "run": cmd_run, "report": cmd_report}[a.cmd](a)
 

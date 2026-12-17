@@ -213,7 +213,7 @@ def main():
     ap.add_argument("repos")
     ap.add_argument("out")
     ap.add_argument("--formal", default=str(ROOT / "eval" / "judge_tools.jsonl"), help="正式评测（便宜配置）的结果")
-    ap.add_argument("--cache", default="/root/autodl-tmp/jobprep/java-risk-agent/eval/llm_cache")
+    ap.add_argument("--cache", default=str(Path(__file__).resolve().parents[2] / "eval" / "llm_cache"))
     ap.add_argument("--tag", default="pre")
     a = ap.parse_args()
     allc = [json.loads(l) for l in open(a.candidates, encoding="utf-8") if l.strip()]

@@ -55,7 +55,7 @@ def main():
     ap.add_argument("--cfg", default="cheap,full")
     ap.add_argument("--smoke", type=int, default=0)
     ap.add_argument("--report-only", action="store_true")
-    ap.add_argument("--cache", default="/root/autodl-tmp/jobprep/java-risk-agent/eval/llm_cache")
+    ap.add_argument("--cache", default=str(Path(__file__).resolve().parents[2] / "eval" / "llm_cache"))
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)

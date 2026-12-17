@@ -286,7 +286,7 @@ python -I agent/pr_review.py <仓库> --base origin/main --sarif risk.sarif --md
 
 公开范围：学生仓库的副本、仓库清单（能对应到真实仓库）、每个仓库的报告，以及逐条的候选和判定结果（里面有学生代码原文），都只保存在本地，不进版本库。公开的是代码、标注规范、实验方案和汇总报告。
 
-需要在 `.env` 里配置 `DEEPSEEK_API_KEY`（或用 `LLM_API_KEY` + `LLM_BASE_URL` 接任意 OpenAI 兼容接口）。
+需要在仓库根目录（或上一级目录）的 `.env` 里配置 `DEEPSEEK_API_KEY`（或用 `LLM_API_KEY` + `LLM_BASE_URL` 接任意 OpenAI 兼容接口）。
 
 ## 局限
 

@@ -201,7 +201,7 @@ def main():
     ap.add_argument("--mutant-repos", default=str(ROOT / "eval/mutation/repos"))
     ap.add_argument("--orig-repos", default=str(ROOT / "data/repos"))
     ap.add_argument("--freescan", default=str(ROOT / "eval/freescan/results.jsonl"))
-    ap.add_argument("--cache", default="/root/autodl-tmp/jobprep/java-risk-agent/eval/llm_cache")
+    ap.add_argument("--cache", default=str(Path(__file__).resolve().parents[2] / "eval" / "llm_cache"))
     ap.add_argument("--out", default=str(HERE / "rules"))
     ap.add_argument("--flywheel", default="", help="误报回流：Agent 复核过的真实仓库命中（judged_hits.jsonl）")
     ap.add_argument("--prev", default="", help="误报回流的起点规则（rules/<op>.json）")

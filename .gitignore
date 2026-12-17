@@ -25,3 +25,9 @@ eval/prmode/*.log
 # 规则合成的逐条命中（路径、行号、匿名仓库号）：同样只公开汇总
 eval/rulesynth/results/*.jsonl
 eval/rulesynth/results/all_hits.json
+# 开发者反驳测试的逐条结果（仓库路径、Agent 结论）：只公开汇总
+eval/pushback/*.jsonl
+eval/pushback/*.log
+# 提示词注入演练的变异体仓库和逐条结果（学生代码原文）：只公开汇总
+eval/injection/work/
+eval/injection/*.log

@@ -1,4 +1,4 @@
-"""对照人工标注，评估三层流水线：只用规则 / 规则 + 检测 Agent（含证据校验）/ 再加验证 Agent。
+"""对照标注集（按规范逐条看代码标注），评估三层流水线：只用规则 / 规则 + 检测 Agent（含证据校验）/ 再加验证 Agent。
 
 用法：python eval_judge.py <labels.jsonl> <输出报告.md> <结果1.jsonl>[=名称] [<结果2.jsonl>[=名称] ...]
 labels.jsonl 每行：{"key": "repo|rule|path|line", "label": "bug" | "risk" | "not_issue", "note": "..."}
@@ -33,7 +33,7 @@ def main(labels_path, out, *runs):
     n_neg = len(gold) - n_pos
     cnt = collections.Counter(v["label"] for v in labels.values())
     lines = ["# 项目② 判定流水线评测", "",
-             f"- 人工标注候选 {len(gold)} 条：真问题 {n_pos} 条（bug {cnt['bug']}，risk {cnt['risk']}），规则误报 {n_neg} 条。标注规范见 eval/LABELING.md",
+             f"- 标注候选（按规范逐条看代码标注） {len(gold)} 条：真问题 {n_pos} 条（bug {cnt['bug']}，risk {cnt['risk']}），规则误报 {n_neg} 条。标注规范见 eval/LABELING.md",
              "- 精确率/召回率以“是否真问题”计；三分类准确率要求 bug/risk/not_issue 完全一致；误报过滤率 = 被正确排除的规则误报 / 规则误报总数",
              "", "| 配置 | 精确率 | 召回率 | 误报过滤率 | 三分类准确率 | FP | FN | 平均耗时/条 | 输入 token（缓存命中） | 输出 token（其中推理） | 成本（空闲/高峰） |",
              "|---|---|---|---|---|---|---|---|---|---|---|",
@@ -74,7 +74,7 @@ def main(labels_path, out, *runs):
         for k in keys:
             if k in res and kept[k] != gold[k]:
                 f = res[k]["finding"] or {}
-                errors.append(f"- {name} · [{labels[k]['idx']}] `{k}`：人工 {labels[k]['label']}，模型 {f.get('verdict')}"
+                errors.append(f"- {name} · [{labels[k]['idx']}] `{k}`：标注 {labels[k]['label']}，模型 {f.get('verdict')}"
                               f"（验证 Agent keep={(res[k]['verifier'] or {}).get('keep')}）。模型结论：{f.get('conclusion', '')[:160]}")
     lines += [""] + notes + ["", "注：耗时为每条候选各步 API 耗时之和（检测各轮 + 验证）；token 和成本按每一步的实际用量累计，"
               "乘以 DeepSeek 官方单价。API 结果按内容缓存，重复运行不再计费，但报告里的用量和耗时取首次调用的原始值。",

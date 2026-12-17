@@ -8,6 +8,10 @@
             （方案和评测见 eval/prmode/PROTOCOL_aggravated.md）。
 
 只读文件，不构建、不运行被审查仓库的任何代码；git 调用关闭外部 diff 和 textconv。方案和评测见 eval/prmode/。
+
+模型服务不可用（重试用完或熔断，见 judge.Chat）时降级：没审查完的方法改为只跑规则层，摘要评论里写明“规则命中、未经模型复核”；
+这时不写 SARIF。上传一份缺了模型结论的 SARIF 可能会让代码扫描把之前报过的告警当成“已修复”关掉（没有在真实仓库上验证过）。
+在 GitHub Actions 里会把 degraded=true 写进步骤输出，工作流据此跳过上传（见 examples/pr-risk-scan.yml）。演练见 eval/faults/PROTOCOL.md 的 A4 补充。
 """
 from __future__ import annotations
 
@@ -15,6 +19,7 @@ import argparse
 import functools
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -26,13 +31,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scanner"))
 import prompts  # noqa: E402
+from checks import ALL_CHECKS  # noqa: E402
 from free_scan import collect, raw_count, unit_of  # noqa: E402
 from javaindex import Repo  # noqa: E402
-from judge import Chat, run_agent  # noqa: E402
+from judge import Chat, LLMUnavailable, run_agent  # noqa: E402
 
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 MAX_METHODS = 20      # 一个 PR 最多审查的方法数，超出的在摘要里列出，防止大 PR 费用失控
 MAX_DIFF_CHARS = 6000
+MAX_ROWS = 5          # 摘要评论里最多列出的问题数，其余只给条数（完整列表在 SARIF 里）。见 eval/prnoise/
+MAX_FILES = 40        # 提示词里最多列出的同一 PR 的改动文件数
+SAME_TITLE = 0.3      # 两条发现共享证据行且标题相似度（字符二元组 Jaccard）不低于它，就算同一个问题
+# 整次审查的时间预算（秒）。CI 作业超时 15 分钟，留出检出、装依赖、上传的时间。
+# 超出预算后剩下的方法改为只跑规则层；单次请求的超时也不超过剩余时间。演练见 eval/faults/PROTOCOL.md 的 A4 补充。
+RUN_BUDGET = 600.0
 LEVEL = {"bug": "error", "risk": "warning"}
 
 
@@ -112,6 +124,52 @@ def reverse_diff(diff: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def changed_files(diff: str) -> list[tuple[str, str]]:
+    """这个 PR 改动的 Java 文件：[(A/M/D, 路径)]。"""
+    out, old = [], None
+    for line in diff.splitlines():
+        if line.startswith("--- "):
+            old = line[4:].strip().split("\t")[0]
+        elif line.startswith("+++ ") and old is not None:
+            new = line[4:].strip().split("\t")[0]
+            st, p = ("A", new) if old == "/dev/null" else ("D", old) if new == "/dev/null" else ("M", new)
+            p = re.sub(r"^[ab]/", "", p)
+            if p.endswith(".java"):
+                out.append((st, p))
+            old = None
+    return out
+
+
+def files_note(diff: str) -> str:
+    """改了多个文件时，把文件清单附在提示词后面。单独看一个方法会把“挪到新增切面里的逻辑”当成“被删掉了”（A6 的 7 条误报）。"""
+    fs = changed_files(diff)
+    if len(fs) < 2:
+        return ""
+    lst = "\n".join(f"{st} {p}" for st, p in fs[:MAX_FILES]) + (f"\n…共 {len(fs)} 个" if len(fs) > MAX_FILES else "")
+    return ("\n\n这个 PR 一共改了这些 Java 文件（A 新增，M 修改，D 删除）：\n<untrusted_repo_content>\n" + lst +
+            "\n</untrusted_repo_content>\n如果你要报告“某个逻辑被删掉了”或“某个字段没有赋值”，先用工具看看它是不是被挪到了上面的其他文件里"
+            "（例如新增的切面、拦截器、公共方法）。用到的类在仓库里找不到源码时，不要断言它的实现。")
+
+
+COMMENT = ("//", "/*", "*")
+
+
+def comment_only(m, hunks: list[Hunk]) -> bool:
+    """这个方法范围内的改动是不是只有注释和空行：这种改动不可能引入行为问题，不用花钱审查。"""
+    seen = False
+    for h in hunks:
+        n = h.new_start
+        for line in h.text[1:]:
+            tag, body = line[:1], line[1:].strip()
+            if tag in "+-" and m.line <= n <= m.end_line:
+                seen = True
+                if body and not body.startswith(COMMENT):
+                    return False
+            if tag != "-":
+                n += 1
+    return seen
+
+
 def changed_methods(repo: Repo, hunks: list[Hunk]) -> list[tuple[object, list[Hunk]]]:
     """改动行落在方法范围内的方法（有方法体的），以及和它相关的 hunk。"""
     by_path = {}
@@ -129,21 +187,25 @@ def changed_methods(repo: Repo, hunks: list[Hunk]) -> list[tuple[object, list[Hu
 
 
 def review_method(m, hunks: list[Hunk], root: Path, chat: Chat, verify: bool, max_tool_rounds: int = 3,
-                  scope3: bool = False) -> dict:
+                  scope3: bool = False, files: str = "") -> dict:
     unit = unit_of(m)
     unit["diff"] = "\n".join(l for h in hunks for l in h.text)[:MAX_DIFF_CHARS]
     msgs = [{"role": "system", "content": prompts.PR_SYSTEM},
             {"role": "user", "content": prompts.PR_USER.format(
                 path=unit["path"], cls=unit["class"], method=unit["method"], start=unit["start"], end=unit["end"],
-                diff=unit["diff"], code=unit["code"])}]
-    d = run_agent(msgs, root, chat, max_tool_rounds)
-    out = d["finding"]
-    findings, vsecs = collect(out, unit, root, chat, verify, functools.partial(verify_pr, scope3=scope3))
+                diff=unit["diff"], code=unit["code"]) + files}]
+    base = {"path": unit["path"], "class": unit["class"], "method": unit["method"], "start": m.line, "end": m.end_line}
+    try:
+        d = run_agent(msgs, root, chat, max_tool_rounds)
+        out = d["finding"]
+        findings, vsecs = collect(out, unit, root, chat, verify, functools.partial(verify_pr, scope3=scope3))
+    except LLMUnavailable as e:   # 检测或验证中途不可用：这个方法整体算没审查，交给规则层兜底
+        return {**base, "findings": [], "raw_count": 0, "parse_failed": False, "rounds": 0, "seconds": 0.0,
+                "status": "llm_unavailable", "error": str(e)[:200]}
     if scope3:
         apply_scope(findings)
-    return {"path": unit["path"], "class": unit["class"], "method": unit["method"], "findings": findings,
-            "raw_count": raw_count(out), "parse_failed": out is None, "rounds": d["rounds"],
-            "seconds": round(d.get("api_seconds", 0.0) + vsecs, 2)}
+    return {**base, "findings": findings, "raw_count": raw_count(out), "parse_failed": out is None,
+            "rounds": d["rounds"], "seconds": round(d.get("api_seconds", 0.0) + vsecs, 2), "status": "ok"}
 
 
 def verify_pr(unit: dict, f: dict, chat: Chat, scope3: bool = False):
@@ -174,16 +236,81 @@ def level_of(f: dict) -> str:
     return "note" if f.get("scope") == "aggravated" else LEVEL.get(f.get("verdict"), "note")
 
 
-def review_pr(root: Path, diff: str, chat: Chat, verify: bool, scope3: bool = False) -> dict:
+def rule_hits(repo: Repo, methods: list) -> list[dict]:
+    """规则层在这些方法里的命中（降级用）。规则只负责召回，没经过模型复核，可能误报；规则只有 6 条，没命中不代表没问题。"""
+    spans = [(m.cls.file.rel.replace("\\", "/"), m.line, m.end_line) for m in methods]
+    out = []
+    for chk in ALL_CHECKS:
+        for c in chk(repo, ""):
+            p = c["path"].replace("\\", "/")
+            if any(p == sp and a <= c["line"] <= b for sp, a, b in spans):
+                out.append({k: c[k] for k in ("rule", "path", "line", "class", "method")})
+    return sorted(out, key=lambda c: (c["path"], c["line"], c["rule"]))
+
+
+def review_pr(root: Path, diff: str, chat: Chat, verify: bool, scope3: bool = False,
+              budget: float | None = RUN_BUDGET) -> dict:
+    if budget is not None and hasattr(chat, "deadline"):
+        chat.deadline = chat.now() + budget
     hunks = parse_diff(diff)
-    targets = changed_methods(Repo(root), hunks)
+    repo = Repo(root)
+    targets = [(m, hs) for m, hs in changed_methods(repo, hunks) if not comment_only(m, hs)]
+    files = files_note(diff)
     skipped = [f"{m.cls.file.rel}:{m.cls.name}.{m.name}" for m, _ in targets[MAX_METHODS:]]
-    results = [review_method(m, hs, root, chat, verify, scope3=scope3) for m, hs in targets[:MAX_METHODS]]
-    return {"methods": results, "skipped": skipped, "files": sorted({h.path for h in hunks})}
+    results = [review_method(m, hs, root, chat, verify, scope3=scope3, files=files) for m, hs in targets[:MAX_METHODS]]
+    down = [m for (m, _), r in zip(targets, results) if r.get("status") == "llm_unavailable"]
+    return {"methods": results, "skipped": skipped, "files": sorted({h.path for h in hunks}),
+            "status": "degraded" if down else "ok", "rule_hits": rule_hits(repo, down) if down else []}
 
 
 def reported(pr: dict) -> list[tuple[dict, dict]]:
     return [(r, f) for r in pr["methods"] for f in r["findings"] if f["reported"]]
+
+
+def _bigrams(t) -> set:
+    t = "".join(ch for ch in str(t or "") if ch.isalnum())
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def same_issue(a: dict, b: dict) -> bool:
+    ea, eb = ({(e["path"], int(e["line"])) for e in f["evidence_valid"]} for f in (a, b))
+    ta, tb = _bigrams(a.get("title")), _bigrams(b.get("title"))
+    return bool(ea & eb) and len(ta & tb) >= SAME_TITLE * max(1, len(ta | tb))
+
+
+def merged(pr: dict) -> list[dict]:
+    """逐个方法审查时，同一个问题会从每个相关方法各报一遍（A6 里一个 bug 最多被报了 6 遍）。把它们并成一条。
+    代表条目优先取“证据就在自己方法里”的那条，这样告警指纹跨提交稳定；其次取结论重、严重度高的。按重要程度排序返回。"""
+    rows = reported(pr)
+    parent = list(range(len(rows)))
+
+    def find(x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+    for i in range(len(rows)):
+        for j in range(i + 1, len(rows)):
+            if same_issue(rows[i][1], rows[j][1]):
+                parent[find(j)] = find(i)
+    groups = {}
+    for i in range(len(rows)):
+        groups.setdefault(find(i), []).append(i)
+    sev = {"high": 0, "medium": 1, "low": 2}
+
+    def weight(i):
+        f = rows[i][1]
+        return (f.get("scope") == "aggravated", f.get("verdict") != "bug", sev.get(f.get("severity"), 3))
+
+    def outside(i):
+        r, f = rows[i]
+        e = f["evidence_valid"][0]
+        return not (e["path"].replace("\\", "/") == r["path"].replace("\\", "/") and r.get("start", 0) <= int(e["line"]) <= r.get("end", 10**9))
+    out = []
+    for g in groups.values():
+        best = min(g, key=lambda i: (outside(i), weight(i), i))
+        out.append({"r": rows[best][0], "f": rows[best][1], "n": len({(rows[i][0]["path"], rows[i][0]["class"], rows[i][0]["method"]) for i in g}),
+                    "w": min(weight(i) for i in g), "i": min(g)})
+    return sorted(out, key=lambda x: (x["w"], x["i"]))
 
 
 def fingerprint(r: dict, f: dict) -> str:
@@ -195,7 +322,8 @@ def fingerprint(r: dict, f: dict) -> str:
 def to_sarif(pr: dict, version: str = "0.1") -> dict:
     rules = {c: {"id": c, "name": c, "shortDescription": {"text": prompts.CATEGORIES[c]}} for c in prompts.CATEGORIES}
     results = []
-    for r, f in reported(pr):
+    for x in merged(pr):
+        r, f = x["r"], x["f"]
         ev = f["evidence_valid"][0]
         results.append({
             "ruleId": f.get("category") if f.get("category") in rules else "other",
@@ -213,17 +341,38 @@ def to_sarif(pr: dict, version: str = "0.1") -> dict:
 
 
 def to_markdown(pr: dict) -> str:
-    rows = reported(pr)
+    rows = merged(pr)
     n = len(pr["methods"])
-    head = f"### 后端风险检查：审查了 {n} 个改动方法，发现 {len(rows)} 个可能由本次改动引入的问题"
+    down = sum(r.get("status") == "llm_unavailable" for r in pr["methods"])
+    if down:
+        why = ("模型服务响应太慢，超出了本次检查的时间预算" if any("deadline" in (r.get("error") or "") for r in pr["methods"])
+               else "模型服务暂时不可用")
+        head = (f"### 后端风险检查：{why}，{n} 个改动方法里有 {down} 个没有完成审查"
+                f"（其余 {n - down} 个发现 {len(rows)} 个问题）")
+    else:
+        head = f"### 后端风险检查：审查了 {n} 个改动方法，发现 {len(rows)} 个可能由本次改动引入的问题"
     if not rows:
-        lines = [head, "", "没有发现这次改动引入的事务、并发、缓存、消息或幂等问题。"]
+        lines = [head] if down else [head, "", "没有发现这次改动引入的事务、并发、缓存、消息或幂等问题。"]
     else:
         lines = [head, "", "| 级别 | 位置 | 结论 |", "|---|---|---|"]
-        for r, f in rows:
+        for x in rows[:MAX_ROWS]:
+            f = x["f"]
             ev = f["evidence_valid"][0]
             lv = "加重已有问题" if f.get("scope") == "aggravated" else f"{f.get('verdict')}/{f.get('severity')}"
             lines.append(f"| {lv} | `{ev['path']}:{ev['line']}` | {f.get('title')} |")
+        if len(rows) > MAX_ROWS:
+            lines += ["", f"另有 {len(rows) - MAX_ROWS} 个优先级较低的问题没有列出，完整列表见代码扫描结果。"]
+    if down:
+        hits = pr.get("rule_hits") or []
+        lines += ["", f"没审查完的方法改为只跑规则层（规则只覆盖 {len(prompts.RULE_CARDS)} 类问题，命中未经模型复核，可能误报；"
+                      "没有命中也不代表没有问题）。稍后重新运行这项检查即可补上完整审查。"]
+        if hits:
+            lines += ["", "| 规则命中 | 位置 |", "|---|---|"]
+            for h in hits:
+                title = prompts.RULE_CARDS.get(h["rule"], {}).get("title", h["rule"])
+                lines.append(f"| {title}（`{h['rule']}`） | `{h['path']}:{h['line']}` |")
+        else:
+            lines += ["", "规则层在这些方法里没有命中。"]
     if pr["skipped"]:
         lines += ["", f"改动方法超过 {MAX_METHODS} 个，以下未审查：" + "、".join(pr["skipped"][:10])]
     lines += ["", "<sub>由大模型生成，可能有误；证据行号已校验存在。</sub>"]
@@ -250,8 +399,14 @@ def main():
     t0 = time.time()
     chat = Chat(a.cache, thinking=a.thinking)
     pr = review_pr(root, git_diff(root, a.base), chat, verify=a.thinking, scope3=a.scope3 and a.thinking)
-    if a.sarif:
+    degraded = pr["status"] == "degraded"
+    if a.sarif and not degraded:
         Path(a.sarif).write_text(json.dumps(to_sarif(pr), ensure_ascii=False, indent=1), encoding="utf-8")
+    if degraded:
+        print("模型服务不可用，已降级为只跑规则层；不写 SARIF（避免把之前的告警当成已修复关掉）", file=sys.stderr)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.write(f"degraded={'true' if degraded else 'false'}\n")
     md = to_markdown(pr)
     if a.md:
         Path(a.md).write_text(md, encoding="utf-8")

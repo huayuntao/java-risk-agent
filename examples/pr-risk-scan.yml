@@ -42,13 +42,17 @@ jobs:
           key: risk-agent-${{ github.event.pull_request.number }}-${{ github.sha }}
           restore-keys: risk-agent-${{ github.event.pull_request.number }}-
       - name: 审查改动的方法
+        id: scan
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         # -I：不从当前目录（PR 作者的代码）加载 Python 模块；工具只读文件，不构建、不运行被审查的代码
         run: >
           python -I .risk-agent/agent/pr_review.py . --base origin/${{ github.base_ref }}
           --sarif risk.sarif --md risk.md --cache .risk-agent-cache
-      - uses: github/codeql-action/upload-sarif@v3
+      # 模型服务不可用时 pr_review 会降级（摘要评论里只有规则层命中），并输出 degraded=true：
+      # 这时不上传 SARIF，否则代码扫描会把之前报过、这次缺失的告警当成“已修复”关掉
+      - if: steps.scan.outputs.degraded != 'true'
+        uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: risk.sarif
           category: java-risk-agent

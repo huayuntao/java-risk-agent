@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -12,7 +13,14 @@ import tree_sitter_java as tsjava
 from tree_sitter import Language, Parser
 
 JAVA = Language(tsjava.language())
-_PARSER = Parser(JAVA)
+_LOCAL = threading.local()
+
+
+def _parser() -> Parser:
+    """tree-sitter 的 Parser 不能多线程共用（会抛 “the parser is already in use”），每个线程各用一个。"""
+    if not hasattr(_LOCAL, "parser"):
+        _LOCAL.parser = Parser(JAVA)
+    return _LOCAL.parser
 
 SKIP_DIRS = {"target", "build", ".git", "node_modules", "test", "tests"}
 
@@ -133,6 +141,9 @@ class JFile:
         return "\n".join(f"{i + 1:>4}  {ls[i]}" for i in range(max(start - 1, 0), min(end, len(ls))))
 
 
+MAX_FILE_BYTES = 1_000_000  # 98 个真实仓库里最大的 .java 155 KB
+
+
 class Repo:
     def __init__(self, root: str | Path):
         self.root = Path(root)
@@ -140,6 +151,7 @@ class Repo:
         self.sql: dict[str, str] = {}
         self.lua: dict[str, str] = {}
         self.constants: dict[str, str] = {}
+        self.skipped: list[tuple[str, str]] = []
         for dirpath, dirnames, filenames in os.walk(self.root):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
             for fn in filenames:
@@ -147,6 +159,13 @@ class Repo:
                 rel = p.relative_to(self.root).as_posix()
                 low = fn.lower()
                 try:
+                    # 仓库边界（上线演练 A2）：符号链接可能指向仓库外（服务器上的密钥），超大文件会拖垮解析；都跳过并记下来
+                    if p.is_symlink():
+                        self.skipped.append((rel, "symlink"))
+                        continue
+                    if low.endswith((".java", ".lua")) and p.stat().st_size > MAX_FILE_BYTES:
+                        self.skipped.append((rel, "too_large"))
+                        continue
                     if low.endswith(".java"):
                         src = p.read_bytes()
                         self.files.append(self._parse(p, rel, src))
@@ -162,7 +181,7 @@ class Repo:
                     self.constants.setdefault(fname, text(val)[1:-1])
 
     def _parse(self, p, rel, src) -> JFile:
-        tree = _PARSER.parse(src)
+        tree = _parser().parse(src)
         jf = JFile(p, rel, src, tree)
 
         def visit(node, outer):

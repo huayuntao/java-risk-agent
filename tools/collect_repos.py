@@ -32,7 +32,7 @@ def main(dest, manifest):
             status = "skip_too_large"
         else:
             if not local.exists():
-                r = run(["git", "-c", "core.hooksPath=NUL", "clone", "--depth", "1", "--filter=blob:none", "--sparse", "--no-tags",
+                r = run(["git", "-c", "core.hooksPath=NUL", "-c", "core.symlinks=false", "clone", "--depth", "1", "--filter=blob:none", "--sparse", "--no-tags",
                          f"https://github.com/{full}.git", str(local)])
                 if r.returncode != 0:
                     status = "clone_failed"

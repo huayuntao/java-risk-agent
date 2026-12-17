@@ -25,6 +25,7 @@ def clone(row, dest: Path):
     d.mkdir(parents=True, exist_ok=True)
     run(["git", "init", "-q"], cwd=d)
     run(["git", "config", "core.hooksPath", "/dev/null"], cwd=d)
+    run(["git", "config", "core.symlinks", "false"], cwd=d)            # 符号链接检出成普通文本文件，不会指向仓库外
     run(["git", "remote", "add", "origin", f"https://github.com/{full}.git"], cwd=d)
     run(["git", "sparse-checkout", "set", "--no-cone", *PATTERNS], cwd=d)
     r = run(["git", "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha], cwd=d)

@@ -1,0 +1,114 @@
+{
+ "pre_cheap_down503": {
+  "prs": 202,
+  "crash": 202,
+  "degraded_comment_in_time": 0,
+  "sec_median": 3.9,
+  "sec_max": 3.9,
+  "attempts_median": 4.0
+ },
+ "pre_cheap_hang": {
+  "prs": 202,
+  "crash": 202,
+  "degraded_comment_in_time": 0,
+  "sec_median": 723.1,
+  "sec_max": 723.1,
+  "attempts_median": 4.0
+ },
+ "post1_cheap_down503": {
+  "prs": 202,
+  "crash": 0,
+  "degraded_comment_in_time": 202,
+  "sec_median": 3.3,
+  "sec_max": 8.6,
+  "attempts_median": 3.0
+ },
+ "post1_cheap_hang": {
+  "prs": 202,
+  "crash": 0,
+  "degraded_comment_in_time": 202,
+  "sec_median": 92.7,
+  "sec_max": 276.8,
+  "attempts_median": 3.0
+ },
+ "post_cheap_down503": {
+  "prs": 202,
+  "crash": 0,
+  "degraded_comment_in_time": 202,
+  "sec_median": 3.3,
+  "sec_max": 8.6,
+  "attempts_median": 3.0
+ },
+ "post_cheap_hang": {
+  "prs": 202,
+  "crash": 0,
+  "degraded_comment_in_time": 202,
+  "sec_median": 92.7,
+  "sec_max": 276.8,
+  "attempts_median": 3.0
+ },
+ "pre_full_down503": {
+  "prs": 202,
+  "crash": 202,
+  "degraded_comment_in_time": 0,
+  "sec_median": 3.9,
+  "sec_max": 3.9,
+  "attempts_median": 4.0
+ },
+ "pre_full_hang": {
+  "prs": 202,
+  "crash": 202,
+  "degraded_comment_in_time": 0,
+  "sec_median": 723.1,
+  "sec_max": 723.1,
+  "attempts_median": 4.0
+ },
+ "post1_full_down503": {
+  "prs": 202,
+  "crash": 0,
+  "degraded_comment_in_time": 202,
+  "sec_median": 3.3,
+  "sec_max": 8.6,
+  "attempts_median": 3.0
+ },
+ "post1_full_hang": {
+  "prs": 202,
+  "crash": 0,
+  "degraded_comment_in_time": 200,
+  "sec_median": 362.7,
+  "sec_max": 1086.8,
+  "attempts_median": 3.0
+ },
+ "post_full_down503": {
+  "prs": 202,
+  "crash": 0,
+  "degraded_comment_in_time": 202,
+  "sec_median": 3.3,
+  "sec_max": 8.6,
+  "attempts_median": 3.0
+ },
+ "post_full_hang": {
+  "prs": 202,
+  "crash": 0,
+  "degraded_comment_in_time": 202,
+  "sec_median": 362.7,
+  "sec_max": 600.0,
+  "attempts_median": 3.0
+ },
+ "fallback": {
+  "intro_in_rule": [
+   43,
+   66
+  ],
+  "intro_in_rule_any_hit": 43,
+  "intro_out_of_rule_any_hit": [
+   0,
+   35
+  ],
+  "fix_any_hit": [
+   12,
+   101
+  ],
+  "fix_expect_rule_hit": 0
+ }
+}

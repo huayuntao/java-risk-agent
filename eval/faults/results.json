@@ -1,0 +1,405 @@
+{
+ "pre": {
+  "S0": {
+   "title": "正常（回放真实缓存，校验仿真本身）",
+   "aborted": null,
+   "sim_seconds": 350.0,
+   "per_cand_max": 9.5,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 179,
+   "faults": 0,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S1": {
+   "title": "限流 429，每个请求 20%",
+   "aborted": null,
+   "sim_seconds": 429.2,
+   "per_cand_max": 13.9,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 215,
+   "faults": 36,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S2": {
+   "title": "服务端 5xx，每个请求 10%",
+   "aborted": null,
+   "sim_seconds": 375.5,
+   "per_cand_max": 9.9,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 196,
+   "faults": 17,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S3": {
+   "title": "请求挂起直到超时，每个请求 10%",
+   "aborted": null,
+   "sim_seconds": 3779.5,
+   "per_cand_max": 367.5,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 198,
+   "faults": 19,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S4": {
+   "title": "上游整段不可用：第 21 条候选开始，持续 30 分钟，期间请求挂起直到超时",
+   "aborted": {
+    "at": 20,
+    "error": "APITimeoutError"
+   },
+   "sim_seconds": 847.5,
+   "per_cand_max": 9.5,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 65,
+   "faults": 4,
+   "unrecorded": 0,
+   "tp_kept": 7,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 34,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S5": {
+   "title": "输出异常：最终回答空白 10%、非 JSON 文字 10%、JSON 被截断 5%",
+   "aborted": null,
+   "sim_seconds": 403.0,
+   "per_cand_max": 13.0,
+   "poisoned_cache": {
+    "blank_trunc": [
+     11,
+     11
+    ],
+    "prose": [
+     9,
+     9
+    ]
+   },
+   "bad_outputs_served": 20,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 192,
+   "faults": 20,
+   "unrecorded": 0,
+   "tp_kept": 35,
+   "tp_flagged": 0,
+   "tp_lost_silently": 6,
+   "tp_missing": 0,
+   "fp_kept": 1,
+   "diff_vs_formal": 7,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  }
+ },
+ "post": {
+  "S0": {
+   "title": "正常（回放真实缓存，校验仿真本身）",
+   "aborted": null,
+   "sim_seconds": 350.0,
+   "per_cand_max": 9.5,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 179,
+   "faults": 0,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S1": {
+   "title": "限流 429，每个请求 20%",
+   "aborted": null,
+   "sim_seconds": 429.2,
+   "per_cand_max": 13.9,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 215,
+   "faults": 36,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S2": {
+   "title": "服务端 5xx，每个请求 10%",
+   "aborted": null,
+   "sim_seconds": 380.2,
+   "per_cand_max": 10.2,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 196,
+   "faults": 17,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S3": {
+   "title": "请求挂起直到超时，每个请求 10%",
+   "aborted": null,
+   "sim_seconds": 935.1,
+   "per_cand_max": 68.3,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 198,
+   "faults": 19,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S4": {
+   "title": "上游整段不可用：第 21 条候选开始，持续 30 分钟，期间请求挂起直到超时",
+   "aborted": null,
+   "sim_seconds": 2151.0,
+   "per_cand_max": 92.7,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     0
+    ],
+    "prose": [
+     0,
+     0
+    ]
+   },
+   "bad_outputs_served": 0,
+   "degraded_before_replay": 33,
+   "replayed": 33,
+   "attempts": 188,
+   "faults": 9,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  },
+  "S5": {
+   "title": "输出异常：最终回答空白 10%、非 JSON 文字 10%、JSON 被截断 5%",
+   "aborted": null,
+   "sim_seconds": 409.9,
+   "per_cand_max": 13.0,
+   "poisoned_cache": {
+    "blank_trunc": [
+     0,
+     11
+    ],
+    "prose": [
+     9,
+     9
+    ]
+   },
+   "bad_outputs_served": 20,
+   "degraded_before_replay": 0,
+   "replayed": null,
+   "attempts": 199,
+   "faults": 20,
+   "unrecorded": 0,
+   "tp_kept": 41,
+   "tp_flagged": 0,
+   "tp_lost_silently": 0,
+   "tp_missing": 0,
+   "fp_kept": 2,
+   "diff_vs_formal": 0,
+   "degraded": 0,
+   "n": 63,
+   "statuses": [
+    "ok"
+   ]
+  }
+ }
+}

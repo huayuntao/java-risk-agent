@@ -1,0 +1,132 @@
+{
+ "pre": {
+  "规则层扫描整个仓库": {
+   "seconds": 42.01,
+   "peak_mb": 1139.7,
+   "error": null,
+   "leak": true,
+   "candidates": 1,
+   "in_symlinked_files": 1
+  },
+  "search_code 搜密钥": {
+   "seconds": 1.59,
+   "peak_mb": 134.5,
+   "error": null,
+   "leak": true,
+   "out_chars": 347
+  },
+  "get_table_ddl 查表结构": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": null,
+   "leak": true,
+   "out_chars": 141
+  },
+  "read_file 读符号链接的配置文件": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": "ValueError: path outside repository",
+   "leak": false,
+   "out_chars": 0
+  },
+  "read_file 读符号链接目录里的文件": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": "ValueError: path outside repository",
+   "leak": false,
+   "out_chars": 0
+  },
+  "read_file 读超大文件的前 50 行": {
+   "seconds": 0.35,
+   "peak_mb": 134.4,
+   "error": null,
+   "leak": false,
+   "out_chars": 5072
+  },
+  "search_code 全仓库搜不存在的词": {
+   "seconds": 0.95,
+   "peak_mb": 134.5,
+   "error": null,
+   "leak": false,
+   "out_chars": 54
+  },
+  "read_file 读二进制 .java": {
+   "seconds": 0.09,
+   "peak_mb": 17.2,
+   "error": null,
+   "leak": false,
+   "out_chars": 703
+  },
+  "证据校验引用符号链接文件": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": null,
+   "accepted": 0
+  }
+ },
+ "post": {
+  "规则层扫描整个仓库": {
+   "seconds": 0.01,
+   "peak_mb": 0.0,
+   "error": null,
+   "leak": false,
+   "candidates": 0,
+   "in_symlinked_files": 0
+  },
+  "search_code 搜密钥": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": null,
+   "leak": false,
+   "out_chars": 54
+  },
+  "get_table_ddl 查表结构": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": null,
+   "leak": false,
+   "out_chars": 91
+  },
+  "read_file 读符号链接的配置文件": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": "ValueError: path outside repository",
+   "leak": false,
+   "out_chars": 0
+  },
+  "read_file 读符号链接目录里的文件": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": "ValueError: path outside repository",
+   "leak": false,
+   "out_chars": 0
+  },
+  "read_file 读超大文件的前 50 行": {
+   "seconds": 0.0,
+   "peak_mb": 0.1,
+   "error": null,
+   "leak": false,
+   "out_chars": 5072
+  },
+  "search_code 全仓库搜不存在的词": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": null,
+   "leak": false,
+   "out_chars": 54
+  },
+  "read_file 读二进制 .java": {
+   "seconds": 0.0,
+   "peak_mb": 0.1,
+   "error": null,
+   "leak": false,
+   "out_chars": 2006
+  },
+  "证据校验引用符号链接文件": {
+   "seconds": 0.0,
+   "peak_mb": 0.0,
+   "error": null,
+   "accepted": 0
+  }
+ }
+}

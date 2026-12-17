@@ -1,0 +1,20 @@
+{
+ "jobs": 253,
+ "wall_seconds": 130.0,
+ "fresh": {
+  "calls": 760,
+  "prompt": 2444900,
+  "cache_hit": 1397760,
+  "completion": 221592
+ },
+ "fresh_cost_offpeak": 1.9615,
+ "pipeline_usage": {
+  "calls": 760,
+  "prompt": 3823670,
+  "cache_hit": 2199296,
+  "completion": 407080,
+  "reasoning": 0,
+  "seconds": 1972.1162915229797,
+  "cached_steps": 539
+ }
+}
